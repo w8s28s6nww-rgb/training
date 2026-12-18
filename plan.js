@@ -12,9 +12,9 @@ const schulterblock=[
   "Bizeps-Isometrie, leichte KH, 90° Ellbogen – 3×30–45 Sek. (Schmerz max. 2/10)",
   "Bird Dog und Glute Bridge – je 2×10"];
 const aufwaermenP2=[
-  "5 Min. Velo",
-  "Mobilität: Bird Dog, Glute Bridge, Band-Aussenrotation",
-  "Am Schluss: Reha-Block A oder B (ca. 10 Min.), im Wechsel"];
+  "Box-Warm-up (6 Min.): 2 Runden à 2 Min. lockeres Schattenboxen, Beinarbeit oder Seilspringen (Vorfuss, linke Schulter locker und ohne Härte) / 1 Min. Pause",
+  "Mobilität: Bird Dog, Glute Bridge, Band-Aussenrotation – je 1×10–12",
+  "Am Schluss: Reha-Block A oder B als kompakter 3er-Zirkel (ca. 8 Min., im Wechsel)"];
 const aufwaermenSpaeter=[
   "5 Min. Velo",
   "Mobilität: Bird Dog, Glute Bridge, Band-Aussenrotation",
@@ -66,34 +66,34 @@ window.PLAN={
      alt:"Alternative zu Hometrainer und Tragen: 30–40 Min. Gehen mit Steigung auf dem Laufband (kein Joggen wegen Fersenaufsatz)."}}},
   {id:"p2",nr:2,name:"Grundkraft + Schulter-Reha",blocks:[2,3],dates:"23.11.2026–17.01.2027",ziel:"Grundkraft, Sehne belastbar machen",intensity:"Hauptübungen RPE 7–8 · Haupt 5–8, Zusatz 8–12 Wdh.",
    warmup:aufwaermenP2,
-   progression:["Woche 1: unteres Ende der Wdh.-Spanne, RPE 7","Woche 2: +2,5–5 kg (Beine/Kreuzheben) bzw. +1–2 kg (Oberkörper)","Woche 3: RPE 8 (Block 3: Kniebeuge und Kreuzheben 5×5)","Woche 4: Deload, halbe Sätze, Last −10 %"],
+   progression:["Woche 1: unteres Ende der Wdh.-Spanne, RPE 7","Woche 2: +2,5–5 kg (Beine/Kreuzheben) bzw. +1–2 kg (Oberkörper)","Woche 3: RPE 8 (Block 3: Kniebeuge und Kreuzheben 5×5)","Woche 4: Deload, halbe Sätze, Last −10 %","Wenig Lust? 20-Minuten-Regel: Box-Warm-up + Supersatz A und B reichen für den Hauptreiz"],
    sessions:{
-    Mo:{title:"Kraft Kniebeuge + Reha A",place:"Studio",ex:[
-      E("Langhantel-Kniebeuge",4,"4×6–8","2–3 Min.","7–8","Reizt die Griffposition die Schulter: Front Squat mit gekreuzten Armen oder schwerer Goblet Squat"),
-      E("Kurzhantel-Floor-Press, neutraler Griff",3,"3×8–10","90 Sek.","7","Ab Block 3 alternativ Flachbank, nur so tief wie schmerzfrei"),
-      E("Einarmiges KH-Rudern",3,"3×8–10","90 Sek.","7–8","Links zuerst"),
-      E("Rumänisches Kreuzheben mit KH",3,"3×10","90 Sek.","7","Hüfte nach hinten, Rücken neutral"),
-      E("Pallof Press Kabel",3,"3×10 pro Seite","60 Sek.","7","Ergänzung am Kabel"),
-      E("Wadenheben einbeinig",3,"3×12–15 pro Seite","45 Sek.","7","Oben 1 Sek. halten, langsam ablassen; links zuerst"), ...rehaA]},
-    Mi:{title:"Kraft Kreuzheben + Reha B",place:"Studio",ex:[
-      E("Kreuzheben Langhantel",4,"4×5–6","2–3 Min.","7–8","Doppelter Obergriff oder Zughilfen, kein Kreuzgriff; Rücken neutral, Hüfte führt"),
-      E("Landmine Press einarmig",3,"3×8–10","90 Sek.","7","Links zuerst, nur bis Augenhöhe, solange CP2 offen"),
-      E("Bruststütz-Rudern mit KH",3,"3×10","90 Sek.","7–8","Schrägbank, neutraler Griff"),
-      E("Reverse Lunges oder Walking Lunges mit KH",3,"3×8 pro Seite","90 Sek.","7–8","Links zuerst; Oberkörper aufrecht, Knie stabil über dem Fuss"),
-      E("Suitcase Carry mit Kettlebell",3,"3×30 m pro Seite","60 Sek.","7","Schwerer als in Phase 1",M), ...rehaB]},
-    Fr:{title:"Kraft einbeinig + Reha A",place:"Studio",ex:[
-      E("Bulgarian Split Squat mit KH",3,"3×8 pro Seite","2 Min.","7–8","Hinterer Fuss auf der Bank"),
-      E("Liegestütze",3,"3×8–12 (erhöht → Boden)","90 Sek.","7","Höhe senken, sobald 3×12 sauber gelingen",BW),
-      E("Latzug neutral, eng",3,"3×10–12","90 Sek.","7","Ergänzung am Gerät, leicht, Schmerz ≤ 3/10"),
-      E("Holzhacker am Kabel (tief → hoch)",3,"3×10 pro Seite","60 Sek.","7","Rotation aus Hüfte und Rumpf, Arme lang, leicht und kontrolliert; links zuerst"),
-      E("Dead Bug mit Gewicht",3,"3×8 pro Seite","60 Sek.","7","Leichte KH in den Händen"),
-      E("Wadenheben einbeinig",3,"3×12–15 pro Seite","45 Sek.","7","Oben 1 Sek. halten, langsam ablassen; links zuerst"), ...rehaA]},
-    Sa:{title:"Zuhause: Kondition + Reha B",place:"Zuhause",ex:[
-      E("Seilspringen",1,"6–8 × 1 Min. / 1 Min. Pause","–","6–7","Vorfuss; pro Woche eine Runde mehr",RND),
-      E("Intervalle Hometrainer",1,"8 × 30 Sek. zügig / 90 Sek. locker","–","8","Ab Block 3: 8 × 30/60 Sek.",RND),
-      E("T-Bar-Rudern",3,"3×10","90 Sek.","7","Neutraler Griff"),
-      E("Bulgarian Bag, Bear Hug tragen",4,"4×30 m","60 Sek.","7","Nicht auf der Schulter",M),
-      E("Seitstütz",3,"3×30–40 Sek. pro Seite","30 Sek.","7","",SEK), ...rehaB]}}},
+    Mo:{title:"Kraft Kniebeuge (Supersätze) + Reha A",place:"Studio",ex:[
+      E("Langhantel-Kniebeuge",4,"4×6–8","60 Sek. → A2","7–8","Supersatz A1 (mit Pallof Press): Reizt die Griffposition die Schulter, Front Squat mit gekreuzten Armen oder schwerer Goblet Squat"),
+      E("Pallof Press Kabel",3,"3×10 pro Seite","90 Sek. → A1","7","Supersatz A2 (nach Kniebeuge Sätze 1–3): Ergänzung am Kabel"),
+      E("Kurzhantel-Floor-Press, neutraler Griff",3,"3×8–10","30 Sek. → B2","7","Supersatz B1 (im Wechsel mit KH-Rudern): ab Block 3 alternativ Flachbank, nur so tief wie schmerzfrei"),
+      E("Einarmiges KH-Rudern",3,"3×8–10","60–75 Sek. → B1","7–8","Supersatz B2: links zuerst"),
+      E("Rumänisches Kreuzheben mit KH",3,"3×10","30 Sek. → C2","7","Supersatz C1 (im Wechsel mit Wadenheben): Hüfte nach hinten, Rücken neutral"),
+      E("Wadenheben einbeinig",3,"3×12–15 pro Seite","60 Sek. → C1","7","Supersatz C2: oben 1 Sek. halten, langsam ablassen; links zuerst"), ...rehaA]},
+    Mi:{title:"Kraft Kreuzheben (Supersätze) + Reha B",place:"Studio",ex:[
+      E("Kreuzheben Langhantel",4,"4×5–6","60 Sek. → A2","7–8","Supersatz A1 (mit Suitcase Carry): doppelter Obergriff oder Zughilfen, kein Kreuzgriff; Rücken neutral, Hüfte führt"),
+      E("Suitcase Carry mit Kettlebell",3,"3×30 m pro Seite","90 Sek. → A1","7","Supersatz A2 (nach Kreuzheben Sätze 1–3): links zuerst, schwerer als in Phase 1",M),
+      E("Landmine Press einarmig",3,"3×8–10","30 Sek. → B2","7","Supersatz B1 (im Wechsel mit T-Bar-Rudern an derselben Station): links zuerst, nur bis Augenhöhe, solange CP2 offen"),
+      E("T-Bar-Rudern",3,"3×10","60–75 Sek. → B1","7–8","Supersatz B2: direkt an derselben Station, neutraler Griff, Rücken neutral"),
+      E("Reverse Lunges oder Walking Lunges mit KH",3,"3×8 pro Seite","60 Sek.","7–8","Finisher mit kurzen Pausen: links zuerst; Oberkörper aufrecht, Knie stabil über dem Fuss"), ...rehaB]},
+    Fr:{title:"Kraft einbeinig & Rotation (Supersätze) + Reha A",place:"Studio",ex:[
+      E("Bulgarian Split Squat mit KH",3,"3×8 pro Seite","45 Sek. → A2","7–8","Supersatz A1 (im Wechsel mit Liegestützen): hinterer Fuss auf der Bank, links zuerst"),
+      E("Liegestütze",3,"3×8–12 (erhöht → Boden)","75 Sek. → A1","7","Supersatz A2: Höhe senken, sobald 3×12 sauber gelingen",BW),
+      E("Latzug neutral, eng",3,"3×10–12","30 Sek. → B2","7","Supersatz B1 (im Wechsel mit Holzhacker): leicht, Schmerz ≤ 3/10"),
+      E("Holzhacker am Kabel (tief → hoch)",3,"3×10 pro Seite","60 Sek. → B1","7","Supersatz B2: Rotation aus Hüfte und Rumpf wie beim Haken, Arme lang; links zuerst"),
+      E("Dead Bug mit Gewicht",3,"3×8 pro Seite","30 Sek. → C2","7","Supersatz C1 (im Wechsel mit Wadenheben): leichte KH in den Händen"),
+      E("Wadenheben einbeinig",3,"3×12–15 pro Seite","45–60 Sek. → C1","7","Supersatz C2: oben 1 Sek. halten, langsam ablassen; links zuerst"), ...rehaA]},
+    Sa:{title:"Zuhause: Box-Runden & Bag-Zirkel + Reha B",place:"Zuhause",ex:[
+      E("Seilspringen",1,"4–6 Runden × 3 Min. / 1 Min. Pause","1 Min.","6–7","Box-Runden: im Wechsel Seilspringen (Vorfuss) und lockeres Schattenboxen/Beinarbeit – linke Schulter locker lassen",RND),
+      E("Intervalle Hometrainer",1,"8 × 30 Sek. zügig / 60–90 Sek. locker","–","8","Ab Block 3: 8 × 30/60 Sek.",RND),
+      E("T-Bar-Rudern",3,"3×10","30 Sek. → Bag","7","Zirkel 1/3: neutraler Griff"),
+      E("Bulgarian Bag, Bear Hug tragen",3,"3×30 m","30 Sek. → Seitstütz","7","Zirkel 2/3: vor der Brust tragen, nicht auf der Schulter",M),
+      E("Seitstütz",3,"3×30–40 Sek. pro Seite","60–90 Sek. → T-Bar","7","Zirkel 3/3: danach 60–90 Sek. Pause vor der nächsten Runde",SEK), ...rehaB]}}},
   {id:"p3",nr:3,name:"Hypertrophie und Kraft",blocks:[4,5,6,7],dates:"18.01.–09.05.2027",ziel:"Muskelaufbau, Überkopf zurück",intensity:"RPE 7–9 · Haupt 6–8, Zusatz 8–15 Wdh.",
    warmup:aufwaermenSpaeter,
    progression:["Doppelte Progression: erst Wiederholungen bis zum oberen Ende, dann Gewicht erhöhen","Block 4–5 volumenbetont (8–12 Wdh.), Block 6–7 schwerer (5–8 Wdh.)","Klimmzug-Band alle 2–4 Wochen eine Stärke leichter","Ziel bis CP4: 3 freie Klimmzüge, 30 Liegestütze"],
