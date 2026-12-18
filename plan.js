@@ -78,8 +78,8 @@ window.PLAN={
     Mi:{title:"Kraft Kreuzheben (Supersätze) + Reha B",place:"Studio",ex:[
       E("Kreuzheben Langhantel",4,"4×5–6","60 Sek. → A2","7–8","Supersatz A1 (mit Suitcase Carry): doppelter Obergriff oder Zughilfen, kein Kreuzgriff; Rücken neutral, Hüfte führt"),
       E("Suitcase Carry mit Kettlebell",3,"3×30 m pro Seite","90 Sek. → A1","7","Supersatz A2 (nach Kreuzheben Sätze 1–3): links zuerst, schwerer als in Phase 1",M),
-      E("Landmine Press einarmig",3,"3×8–10","30 Sek. → B2","7","Supersatz B1 (im Wechsel mit Bruststütz-Rudern): links zuerst, nur bis Augenhöhe, solange CP2 offen"),
-      E("Bruststütz-Rudern mit KH",3,"3×10","60–75 Sek. → B1","7–8","Supersatz B2: Schrägbank, neutraler Griff"),
+      E("Landmine Press einarmig",3,"3×8–10","30 Sek. → B2","7","Supersatz B1 (im Wechsel mit T-Bar-Rudern an derselben Station): links zuerst, nur bis Augenhöhe, solange CP2 offen"),
+      E("T-Bar-Rudern",3,"3×10","60–75 Sek. → B1","7–8","Supersatz B2: direkt an derselben Station, neutraler Griff, Rücken neutral"),
       E("Reverse Lunges oder Walking Lunges mit KH",3,"3×8 pro Seite","60 Sek.","7–8","Finisher mit kurzen Pausen: links zuerst; Oberkörper aufrecht, Knie stabil über dem Fuss"), ...rehaB]},
     Fr:{title:"Kraft einbeinig & Rotation (Supersätze) + Reha A",place:"Studio",ex:[
       E("Bulgarian Split Squat mit KH",3,"3×8 pro Seite","45 Sek. → A2","7–8","Supersatz A1 (im Wechsel mit Liegestützen): hinterer Fuss auf der Bank, links zuerst"),
