@@ -1,4 +1,4 @@
-const CACHE="oh-training-v5";
+const CACHE="oh-training-v6";
 const ASSETS=["./","index.html","styles.css","plan.js","app.js","nut.js","vendor/zxing-browser.min.js","manifest.webmanifest","icons/icon-192.png","icons/icon-512.png","icons/icon-maskable-512.png","icons/apple-touch-icon.png","icons/icon-192.png?v=5","icons/icon-512.png?v=5","icons/icon-maskable-512.png?v=5","icons/apple-touch-icon.png?v=5"];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==CACHE).map(x=>caches.delete(x)))).then(()=>self.clients.claim()))});
