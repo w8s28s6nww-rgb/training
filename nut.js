@@ -51,6 +51,7 @@ const esc=s=>A().esc(s);
 const num=v=>{if(v==null||v==="")return null;const n=typeof v==="number"?v:+String(v).trim().replace(",",".");return isFinite(n)?n:null};
 const r0=n=>Math.round(+n||0);
 const r1=n=>Math.round((+n||0)*10)/10;
+const fmtN=n=>A().fmtN?A().fmtN(n):String(r0(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"'");
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const slotName=id=>(SLOTS.find(s=>s.id===id)||{}).name||id;
 function defaults(){return{targets:{...DEF_T},days:{},foods:[],meals:[],recent:[]}}
@@ -166,14 +167,29 @@ async function lookupOFF(code){
 }
 let UI={sheet:null,slot:"fruehstueck",pane:"bau",q:"",results:[],busy:false,err:"",pick:null,edit:null,custom:null,scan:false,scanMsg:"",scanErr:"",manualCode:"",found:null,unknown:null,grams:100,stream:null,controls:null,reader:null,lookupSeq:0};
 function ring(eaten,goal){
-  const pct=goal?Math.min(1.15,eaten/goal):0, R=46, C=2*Math.PI*R, off=C*(1-Math.min(1,pct));
-  const col=eaten>goal?"#f85149":eaten>goal*.92?"#3fb950":"#f2a541";
-  return `<svg class="kcalring" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${R}" fill="none" stroke="#2a323c" stroke-width="10"/><circle cx="60" cy="60" r="${R}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 60 60)"/></svg>`;
+  const pct=goal?Math.min(1,eaten/goal):0, R=52, cx=74, cy=70, C=2*Math.PI*R, track=C*0.75;
+  const over=eaten>goal, col=over?"#f85149":"#1dd3a7";
+  const ang=(135+Math.max(0,pct)*270)*Math.PI/180, dx=cx+R*Math.cos(ang), dy=cy+R*Math.sin(ang);
+  const left=goal-eaten;
+  return `<div class="gauge"><svg viewBox="0 0 148 132" aria-hidden="true">
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="#2a3034" stroke-width="10" stroke-linecap="round" stroke-dasharray="${track.toFixed(2)} ${C.toFixed(2)}" transform="rotate(135 ${cx} ${cy})"/>
+    <circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${col}" stroke-width="10" stroke-linecap="round" stroke-dasharray="${(track*Math.max(0,pct)).toFixed(2)} ${C.toFixed(2)}" transform="rotate(135 ${cx} ${cy})"/>
+    <circle cx="${dx.toFixed(2)}" cy="${dy.toFixed(2)}" r="5.4" fill="${col}"/>
+  </svg><div class="gauge-lab"><b>${fmtN(over?-left:left)}</b><span>${over?"Über":"Übrig"}</span></div></div>`;
 }
-function bar(label,val,goal,unit,color){
+function bar(label,val,goal,unit){
   const pct=goal?Math.min(100,Math.round(val/goal*100)):0;
-  return `<div class="mbar"><div class="row"><span>${esc(label)}</span><span class="sp"></span><b>${r0(val)} / ${r0(goal)} ${unit}</b></div><div class="track"><i style="width:${pct}%;background:${color}"></i></div></div>`;
+  return `<div class="mbar"><div class="row"><span>${esc(label)}</span><span class="sp"></span><b>${r0(val)} / ${r0(goal)} ${unit}</b></div><div class="track"><i style="width:${Math.max(pct,4)}%"></i></div></div>`;
 }
+function defaultSlot(){
+  const h=new Date().getHours();
+  if(h<10)return"fruehstueck";
+  if(h<14)return"mittag";
+  if(h<17)return"snack";
+  return"abend";
+}
+function openAdd(slot){UI.pane=BAU.some(x=>x.slot===(slot||defaultSlot()))?"bau":"food";UI.pick=null;openSheet("add",slot||defaultSlot())}
+function openScan(){UI.slot=UI.slot||defaultSlot();UI.pane="scan";openSheet("add",UI.slot);startScan()}
 function dateNavNut(){
   const A0=A(), t=A0.todayISO(), y=A0.add(t,-1), sel=A0.sel;
   const infDow=A0.parse(sel).getDay();
@@ -189,31 +205,42 @@ function histCard(){
   const logged=rows.filter(x=>x.s.kcal>0);
   const avgK=logged.length?r0(logged.reduce((a,x)=>a+x.s.kcal,0)/logged.length):0;
   const avgP=logged.length?r0(logged.reduce((a,x)=>a+x.s.p,0)/logged.length):0;
-  return `<div class="card"><div class="row"><h3 class="sp">Letzte 7 Tage</h3><span class="mut small">Ø ${avgK} kcal · ${avgP} g P</span></div>
-  <div class="hist">${rows.map(x=>{const on=x.d===A0.sel;return `<button data-go="${x.d}" class="${on?"on":""}"><span>${A0.WD[A0.parse(x.d).getDay()]}</span><b>${x.s.kcal?r0(x.s.kcal):"–"}</b><small>${x.s.kcal?r0(x.s.p)+" g P":A0.fmtS(x.d)}</small></button>`}).join("")}</div></div>`;
+  return `<div class="card"><div class="row"><h3 class="sp">Letzte 7 Tage</h3><span class="mut small">Ø ${fmtN(avgK)} kcal · ${avgP} g Eiweiss</span></div>
+  <div class="hist">${rows.map(x=>{const on=x.d===A0.sel;return `<button data-go="${x.d}" class="${on?"on":""}"><span>${A0.WD[A0.parse(x.d).getDay()]}</span><b>${x.s.kcal?fmtN(x.s.kcal):"–"}</b><small>${x.s.kcal?r0(x.s.p)+" g E":A0.fmtS(x.d)}</small></button>`}).join("")}</div></div>`;
 }
 function entryRow(e,slot){
   const g=e.grams?` · ${r0(e.grams)} g`:"";
-  return `<button class="foodrow" data-nedit="${esc(e.id)}" data-nslot="${slot}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${esc(e.brand||e.detail||"")}${g} · ${r0(e.p)} g P · ${r0(e.f)} g F · ${r0(e.kh)} g KH</div></div><b>${r0(e.kcal)}</b></button>`;
+  return `<button class="foodrow" data-nedit="${esc(e.id)}" data-nslot="${slot}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${esc(e.brand||e.detail||"")}${g} · ${r0(e.p)} g E · ${r0(e.f)} g F · ${r0(e.kh)} g KH</div></div><b>${r0(e.kcal)}</b></button>`;
 }
 function mealCard(slot){
   const A0=A(), d=dayOf(A0.sel), list=d[slot.id]||[], s=sumList(list), y=A0.add(A0.sel,-1), yHas=(dayOf(y)[slot.id]||[]).length;
-  return `<div class="card meal"><div class="row"><h3 class="sp">${esc(slot.name)}</h3><span class="mut small">${r0(s.kcal)} kcal · ${r0(s.p)} g P</span></div>
+  return `<div class="card meal"><div class="row"><h3 class="sp">${esc(slot.name)}</h3><span class="mut small">${r0(s.kcal)} kcal · ${r0(s.p)} g Eiweiss</span></div>
   ${list.length?list.map(e=>entryRow(e,slot.id)).join(""):`<div class="empty small" style="padding:10px 0">Noch nichts eingetragen</div>`}
   <div class="row mealact"><button class="btn acc" data-nadd="${slot.id}">+ Hinzufügen</button>${yHas?`<button class="btn" data-ncopy="${slot.id}">Von gestern</button>`:""}${list.length?`<button class="btn" data-nsave-meal="${slot.id}">Merken</button>`:""}</div></div>`;
 }
 function view(){
   ensure();
-  const A0=A(), sel=A0.sel, t=targets(), s=daySum(sel), left=t.kcal-s.kcal, y=A0.add(sel,-1), yHas=entriesOf(y).length;
+  const A0=A(), sel=A0.sel, t=targets(), s=daySum(sel), y=A0.add(sel,-1), yHas=entriesOf(y).length;
   const rec=nut().recent.slice(0,6);
-  let h=`<div class="card" style="padding:12px 14px"><div class="row"><h2 class="sp" style="margin:0">Ernährung</h2><span class="badge acc">${t.kcal} kcal</span></div><div class="mut small">Kalorien und Makros für den gewählten Tag</div></div>`+dateNavNut();
-  h+=`<div class="card dash"><div class="dash-top">${ring(s.kcal,t.kcal)}<div class="dash-k"><div class="mut small">Gegessen</div><div class="big">${r0(s.kcal)} <span>kcal</span></div><div class="mut small">${left>=0?r0(left)+" kcal übrig":r0(-left)+" kcal über Ziel"} · Ziel ${t.kcal}</div></div></div>
-  ${bar("Protein",s.p,t.p,"g","#2bb3c0")}${bar("Fett",s.f,t.f,"g","#f2a541")}${bar("Kohlenhydrate",s.kh,t.kh,"g","#3fb950")}
-  <button class="btn wide" data-ntargets style="margin-top:10px">Tagesziele anpassen</button></div>`;
+  let h=dateNavNut();
+  h+=`<div class="ovhead"><h2>Ernährung</h2><button class="details" data-ntargets>Ziele</button></div>
+  <div class="ovcard"><div class="ovbody">
+    <div class="ovtop">
+      <div class="ovside"><b>${fmtN(s.kcal)}</b><span>Gegessen</span></div>
+      ${ring(s.kcal,t.kcal)}
+      <div class="ovside"><b>${fmtN(t.kcal)}</b><span>Ziel</span></div>
+    </div>
+    <div class="macros">
+      <div class="macro"><div class="macro-n">Kohlenhydrate</div><div class="macro-t"><i style="width:${Math.max(4,Math.min(100,Math.round(s.kh/(t.kh||1)*100)))}%"></i></div><div class="macro-v">${r0(s.kh)} / ${r0(t.kh)} g</div></div>
+      <div class="macro"><div class="macro-n">Eiweiss</div><div class="macro-t"><i style="width:${Math.max(4,Math.min(100,Math.round(s.p/(t.p||1)*100)))}%"></i></div><div class="macro-v">${r0(s.p)} / ${r0(t.p)} g</div></div>
+      <div class="macro"><div class="macro-n">Fett</div><div class="macro-t"><i style="width:${Math.max(4,Math.min(100,Math.round(s.f/(t.f||1)*100)))}%"></i></div><div class="macro-v">${r0(s.f)} / ${r0(t.f)} g</div></div>
+    </div>
+  </div>
+  <div class="ovfoot"><button data-nadd="${defaultSlot()}">+ Mahlzeit</button><button data-nscanquick>Scannen</button></div></div>`;
   h+=histCard();
   h+=`<div class="row" style="margin:0 0 12px;gap:8px">${yHas?`<button class="btn wide" data-ncopyday>Ganzen Tag von gestern übernehmen</button>`:`<div class="mut small">Tipp: Baukasten-Mahlzeiten lassen sich mit einem Tipp eintragen.</div>`}</div>`;
   h+=SLOTS.map(mealCard).join("");
-  if(rec.length)h+=`<div class="card"><h3>Zuletzt gegessen</h3>${rec.map((e,i)=>`<button class="foodrow" data-nrecent="${i}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${e.grams?r0(e.grams)+" g · ":""}${r0(e.kcal)} kcal · ${r0(e.p)} g P</div></div><span class="mut">+</span></button>`).join("")}</div>`;
+  if(rec.length)h+=`<div class="card"><h3>Zuletzt gegessen</h3>${rec.map((e,i)=>`<button class="foodrow" data-nrecent="${i}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${e.grams?r0(e.grams)+" g · ":""}${r0(e.kcal)} kcal · ${r0(e.p)} g Eiweiss</div></div><span class="mut">+</span></button>`).join("")}</div>`;
   h+=`<div class="card"><h3>Eigene Lebensmittel & Mahlzeiten</h3><div class="mut small">${nut().foods.length} Lebensmittel · ${nut().meals.length} Mahlzeiten</div>
   <div class="row mealact" style="margin-top:8px"><button class="btn" data-nfoodnew>+ Lebensmittel</button><button class="btn" data-nmealnew>+ Mahlzeit</button></div></div>`;
   return h;
@@ -231,12 +258,12 @@ function bauList(slot){
   return items.map(x=>`<button class="foodrow" data-nbau="${x.id}"><div class="sp"><div class="nm">${esc(x.name)}</div><div class="mut small">${esc(slotName(x.slot))} · ${esc(x.detail)}</div></div><b>${x.kcal}</b></button>`).join("");
 }
 function stapleList(){
-  return STAPLES.map(x=>`<button class="foodrow" data-nstaple="${x.id}"><div class="sp"><div class="nm">${esc(x.name)}</div><div class="mut small">${x.kcal} kcal · ${x.p} g P · ${x.f} g F · ${x.kh} g KH / 100 g</div></div><span class="mut">›</span></button>`).join("");
+  return STAPLES.map(x=>`<button class="foodrow" data-nstaple="${x.id}"><div class="sp"><div class="nm">${esc(x.name)}</div><div class="mut small">${x.kcal} kcal · ${x.p} g Eiweiss · ${x.f} g F · ${x.kh} g KH / 100 g</div></div><span class="mut">›</span></button>`).join("");
 }
 function ownList(){
   const foods=nut().foods, meals=nut().meals;
   let h="";
-  if(meals.length){h+=`<div class="small mut" style="margin:8px 0 4px">Mahlzeiten</div>`+meals.map(m=>`<button class="foodrow" data-nmeal="${m.id}"><div class="sp"><div class="nm">${esc(m.name)}</div><div class="mut small">${r0(m.kcal)} kcal · ${r0(m.p)} g P</div></div><b>${r0(m.kcal)}</b></button>`).join("")}
+  if(meals.length){h+=`<div class="small mut" style="margin:8px 0 4px">Mahlzeiten</div>`+meals.map(m=>`<button class="foodrow" data-nmeal="${m.id}"><div class="sp"><div class="nm">${esc(m.name)}</div><div class="mut small">${r0(m.kcal)} kcal · ${r0(m.p)} g Eiweiss</div></div><b>${r0(m.kcal)}</b></button>`).join("")}
   if(foods.length){h+=`<div class="small mut" style="margin:8px 0 4px">Lebensmittel</div>`+foods.map(f=>`<button class="foodrow" data-nfood="${f.id}"><div class="sp"><div class="nm">${esc(f.name)}</div><div class="mut small">${esc(f.brand||"")} · ${f.unit==="100g"?`${r0(f.kcal)} kcal / 100 g`:`${r0(f.kcal)} kcal / Portion`}</div></div><span class="mut">›</span></button>`).join("")}
   if(!h)h=`<div class="empty small">Noch keine eigenen Einträge. Speichere Lebensmittel oder ganze Mahlzeiten.</div>`;
   return h+`<div class="row mealact"><button class="btn" data-nfoodnew>+ Lebensmittel</button><button class="btn" data-nmealnew>+ Mahlzeit</button></div>`;
@@ -247,7 +274,7 @@ function pickForm(){
   return `<div class="card" style="margin-top:8px"><h3>${esc(p.name)}</h3><div class="mut small">${esc(p.brand||p.detail||"")}${p.per100?` · ${r0(p.per100.kcal)} kcal / 100 g`:""}</div>
   ${p.per100?`<label class="flab">Menge (g)<input id="ngrams" inputmode="decimal" value="${esc(grams)}"></label>
   <div class="chips" style="margin:8px 0">${[50,100,150,200,250,300].map(g=>`<button class="btn chipbtn" data-ngram="${g}">${g} g</button>`).join("")}${p.serving?`<button class="btn chipbtn" data-ngram="${p.serving}">Portion ${r0(p.serving)} g</button>`:""}</div>`:""}
-  <div class="kpis mini"><div><b>${r0(scaled.kcal)}</b><span>kcal</span></div><div><b>${r1(scaled.p)}</b><span>Protein</span></div><div><b>${r1(scaled.f)}</b><span>Fett</span></div><div><b>${r1(scaled.kh)}</b><span>KH</span></div></div>
+  <div class="kpis mini"><div><b>${r0(scaled.kcal)}</b><span>kcal</span></div><div><b>${r1(scaled.p)}</b><span>Eiweiss</span></div><div><b>${r1(scaled.f)}</b><span>Fett</span></div><div><b>${r1(scaled.kh)}</b><span>KH</span></div></div>
   <button class="btn acc wide" data-nlogpick>In ${esc(slotName(UI.slot))} eintragen</button>
   <button class="btn wide" data-npickback style="margin-top:8px">Zurück</button></div>`;
 }
@@ -256,7 +283,7 @@ function editForm(){
   return `<h3>Eintrag bearbeiten</h3><div class="mut small">${esc(slotName(e.slot))}</div>
   <label class="flab">Name<input id="en-name" type="text" value="${esc(e.item.name)}"></label>
   ${e.item.per100?`<label class="flab">Menge (g)<input id="en-grams" inputmode="decimal" value="${esc(e.item.grams||100)}"></label>`:`<label class="flab">kcal<input id="en-kcal" inputmode="decimal" value="${esc(e.item.kcal)}"></label>
-  <label class="flab">Protein (g)<input id="en-p" inputmode="decimal" value="${esc(e.item.p)}"></label>
+  <label class="flab">Eiweiss (g)<input id="en-p" inputmode="decimal" value="${esc(e.item.p)}"></label>
   <label class="flab">Fett (g)<input id="en-f" inputmode="decimal" value="${esc(e.item.f)}"></label>
   <label class="flab">Kohlenhydrate (g)<input id="en-kh" inputmode="decimal" value="${esc(e.item.kh)}"></label>`}
   <button class="btn acc wide" data-neditsave style="margin-top:10px">Speichern</button>
@@ -267,7 +294,7 @@ function targetForm(){
   const t=nut().targets, auto=targets();
   return `<h3>Tagesziele</h3>
   <label class="flab">Kalorien (kcal)<input id="tg-kcal" inputmode="decimal" value="${esc(t.kcal)}"></label>
-  <label class="flab">Protein (g)<input id="tg-p" inputmode="decimal" value="${esc(t.p)}"></label>
+  <label class="flab">Eiweiss (g)<input id="tg-p" inputmode="decimal" value="${esc(t.p)}"></label>
   <label class="flab">Fett (g)<input id="tg-f" inputmode="decimal" value="${esc(t.f)}"></label>
   <label class="flab">Kohlenhydrate (g)<input id="tg-kh" inputmode="decimal" placeholder="automatisch ${auto.kh}" value="${t.kh==null?"":esc(t.kh)}"></label>
   <div class="mut small">Leeres KH-Feld = automatisch aus den restlichen Kalorien (aktuell ${auto.kh} g).</div>
@@ -279,7 +306,7 @@ function manualForm(){
   <label class="flab">Menge in g (optional)<input id="mn-g" inputmode="decimal" placeholder="z. B. 250"></label>
   <label class="check"><input type="checkbox" id="mn-100"> Werte gelten pro 100 g</label>
   <label class="flab">Kalorien (kcal)<input id="mn-kcal" inputmode="decimal"></label>
-  <label class="flab">Protein (g)<input id="mn-p" inputmode="decimal"></label>
+  <label class="flab">Eiweiss (g)<input id="mn-p" inputmode="decimal"></label>
   <label class="flab">Fett (g)<input id="mn-f" inputmode="decimal"></label>
   <label class="flab">Kohlenhydrate (g)<input id="mn-kh" inputmode="decimal"></label>
   <button class="btn acc wide" data-nmanlog style="margin-top:10px">Eintragen</button>
@@ -293,7 +320,7 @@ function customFoodForm(){
   <label class="flab">Barcode (optional)<input id="cf-code" inputmode="numeric" value="${esc(c.barcode||"")}"></label>
   <div class="seg"><button data-nunit="100g" class="${c.unit!=="portion"?"on":""}">pro 100 g</button><button data-nunit="portion" class="${c.unit==="portion"?"on":""}">pro Portion</button></div>
   <label class="flab">kcal<input id="cf-kcal" inputmode="decimal" value="${esc(c.kcal??"")}"></label>
-  <label class="flab">Protein (g)<input id="cf-p" inputmode="decimal" value="${esc(c.p??"")}"></label>
+  <label class="flab">Eiweiss (g)<input id="cf-p" inputmode="decimal" value="${esc(c.p??"")}"></label>
   <label class="flab">Fett (g)<input id="cf-f" inputmode="decimal" value="${esc(c.f??"")}"></label>
   <label class="flab">Kohlenhydrate (g)<input id="cf-kh" inputmode="decimal" value="${esc(c.kh??"")}"></label>
   <button class="btn acc wide" data-ncfsave style="margin-top:10px">Speichern</button>
@@ -305,7 +332,7 @@ function customMealForm(){
   return `<h3>Eigene Mahlzeit</h3>
   <label class="flab">Name<input id="cm-name" type="text" value="${esc(c.name||"")}" placeholder="z. B. Mein Frühstück"></label>
   <label class="flab">kcal<input id="cm-kcal" inputmode="decimal" value="${esc(c.kcal??"")}"></label>
-  <label class="flab">Protein (g)<input id="cm-p" inputmode="decimal" value="${esc(c.p??"")}"></label>
+  <label class="flab">Eiweiss (g)<input id="cm-p" inputmode="decimal" value="${esc(c.p??"")}"></label>
   <label class="flab">Fett (g)<input id="cm-f" inputmode="decimal" value="${esc(c.f??"")}"></label>
   <label class="flab">Kohlenhydrate (g)<input id="cm-kh" inputmode="decimal" value="${esc(c.kh??"")}"></label>
   <button class="btn acc wide" data-ncmsave style="margin-top:10px">Speichern</button>
@@ -316,7 +343,7 @@ function searchPane(){
   return `<div class="row"><input id="nq" type="search" placeholder="Produkt suchen, z. B. Skyr" value="${esc(UI.q)}"><button class="btn acc" data-nsearch style="margin-left:8px">Suchen</button></div>
   ${UI.busy?`<div class="mut small" style="margin-top:8px">Suche läuft …</div>`:""}
   ${UI.err?`<div class="banner" style="margin-top:8px">${esc(UI.err)}</div>`:""}
-  <div style="margin-top:8px">${(UI.results||[]).map((p,i)=>`<button class="foodrow" data-noff="${i}"><div class="sp"><div class="nm">${esc(p.name)}</div><div class="mut small">${esc(p.brand||"ohne Marke")} · ${r0(p.per.kcal)} kcal · ${r1(p.per.p)} g P / 100 g</div></div><span class="mut">›</span></button>`).join("")}</div>`;
+  <div style="margin-top:8px">${(UI.results||[]).map((p,i)=>`<button class="foodrow" data-noff="${i}"><div class="sp"><div class="nm">${esc(p.name)}</div><div class="mut small">${esc(p.brand||"ohne Marke")} · ${r0(p.per.kcal)} kcal · ${r1(p.per.p)} g Eiweiss / 100 g</div></div><span class="mut">›</span></button>`).join("")}</div>`;
 }
 function addSheetBody(){
   if(UI.pick)return pickForm();
@@ -350,6 +377,7 @@ function paintSheet(){
 function paintScan(){
   const el=scanEl(); if(!el)return;
   if(!UI.scan){el.hidden=true;el.innerHTML="";return}
+  const sheet=sheetEl(); if(sheet)sheet.hidden=true;
   el.hidden=false;
   el.innerHTML=`<div class="scancard"><div class="row"><h3 class="sp">Barcode scannen</h3><button class="btn icon" data-nscanclose aria-label="Schliessen">×</button></div>
   <video id="scanvid" playsinline muted autoplay></video>
@@ -376,7 +404,7 @@ function stopScan(){
   stopTracks(UI.stream);
   UI.stream=null; UI.reader=null;
 }
-function closeScan(){stopScan();UI.scan=false;UI.scanErr="";UI.scanMsg="";paintScan();if(!UI.sheet)document.body.classList.remove("noscroll")}
+function closeScan(){stopScan();UI.scan=false;UI.scanErr="";UI.scanMsg="";paintScan();paintSheet();if(!UI.sheet)document.body.classList.remove("noscroll")}
 async function startScan(){
   UI.scan=true;UI.scanErr="";UI.unknown=null;UI.scanMsg="Kamera wird gestartet …";paintScan();document.body.classList.add("noscroll");
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
@@ -448,6 +476,7 @@ function readMacros(prefix){
 function onClick(ev){
   const b=ev.target.closest("button,a,label"); if(!b)return false;
   if(b.dataset.nadd){UI.pane=BAU.some(x=>x.slot===b.dataset.nadd)?"bau":"food";UI.pick=null;openSheet("add",b.dataset.nadd);return true}
+  if(b.hasAttribute("data-nscanquick")){openScan();return true}
   if(b.hasAttribute("data-nclose")||b.dataset.nclose===""){closeSheet();return true}
   if(b.dataset.npane){UI.lookupSeq++;UI.pane=b.dataset.npane;UI.pick=null;UI.err="";UI.unknown=null;paintSheet();return true}
   if(b.dataset.nbau){const x=findBau(b.dataset.nbau);addEntry(A().sel,UI.slot,{id:uid(),name:x.name,detail:x.detail,grams:null,kcal:x.kcal,p:x.p,f:x.f,kh:x.kh,src:"bau",unit:"portion"});closeSheet();toast(x.name+" eingetragen");refresh();return true}
@@ -613,5 +642,5 @@ document.addEventListener("change",onChange);
 document.addEventListener("keydown",onKey);
 window.addEventListener("pagehide",stopScan);
 window.addEventListener("beforeunload",stopScan);
-window.NUT={ensure,defaults,view,paintSheet,paintScan,stopScan,closeScan,closeSheet,daySum,targets,SLOTS,BAU,STAPLES};
+window.NUT={ensure,defaults,view,paintSheet,paintScan,stopScan,closeScan,closeSheet,daySum,targets,SLOTS,BAU,STAPLES,defaultSlot,openAdd,openScan};
 })();
