@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0d1117">
+<meta name="theme-color" content="#090b0c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -11,20 +11,34 @@
 <meta name="format-detection" content="telephone=no">
 <title>Training · Jahresplan Boxen</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
-<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png?v=5">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=5">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top"><div class="top-inner"><div class="brand">Training</div><div id="topsub" class="topsub"></div></div></header>
+<header class="top"><div class="top-inner"><div class="brand" id="brand">Heute</div><div id="topsub" class="topsub"></div></div></header>
 <main id="view"></main>
 <nav class="tabs" id="tabs">
-  <button data-tab="heute" class="on"><span class="ico">◉</span>Heute</button>
-  <button data-tab="log"><span class="ico">✎</span>Eintragen</button>
-  <button data-tab="stats"><span class="ico">▲</span>Fortschritt</button>
-  <button data-tab="essen"><span class="ico">◍</span>Kalorien</button>
-  <button data-tab="cp"><span class="ico">✓</span>Checkpoints</button>
-  <button data-tab="data"><span class="ico">⋯</span>Daten</button>
+  <button data-tab="heute" class="on" aria-label="Heute">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg>
+    Heute
+  </button>
+  <button data-tab="training" aria-label="Training">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8h2v8H7zm8 0h2v8h-2zM4 10h2v4H4zm14 0h2v4h-2zM9 11h6v2H9z"/></svg>
+    Training
+  </button>
+  <button data-tab="essen" aria-label="Kalorien">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c.4 2.4-.4 4.2-2 5.6C8.2 10.2 7 12 7 14.2 7 17.4 9.2 20 12 20s5-2.6 5-5.8c0-3.4-2.2-5.2-3.4-7.2C12.8 5.6 12.4 4.4 12 3z"/></svg>
+    Kalorien
+  </button>
+  <button data-tab="stats" aria-label="Fortschritt">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19V9h3v10zm5.5 0V5h3v14zM16 19v-7h3v7z"/></svg>
+    Fortschritt
+  </button>
+  <button data-tab="mehr" aria-label="Mehr">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/></svg>
+    Mehr
+  </button>
 </nav>
 <div id="nutsheet" class="sheet" hidden></div>
 <div id="scanov" class="scanov" hidden></div>
