@@ -1,0 +1,8 @@
+ZXing browser library (vendored for offline PWA barcode scanning)
+
+- Package: @zxing/browser 0.1.5 (UMD bundle, includes @zxing/library)
+- Source: https://github.com/zxing-js/browser
+- License: Apache License 2.0
+- File: zxing-browser.min.js
+
+This copy is stored locally so the GitHub Pages PWA and Service Worker can scan EAN/UPC barcodes on iOS Safari without a CDN.

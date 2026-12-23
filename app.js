@@ -17,6 +17,7 @@ const monday=s=>{const d=parse(s);const k=(d.getDay()+6)%7;return add(s,-k)};
 // ---------- Speicher
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.log)return s}catch(e){}return{v:1,log:{},cp:{}}}
 let S=load();
+if(window.NUT)NUT.ensure(S);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
 let UI={tab:"heute",sel:todayISO(),ex:null,range:"all"};
 // ---------- Plan-Logik
@@ -59,6 +60,7 @@ const isDone=s=>!!(S.log[s]&&S.log[s].done);
 function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),1800)}
 // ---------- Header
 function setTop(){
+  if(UI.tab==="essen"){$("#topsub").textContent="Ernährung";return}
   const inf=info(UI.sel);
   $("#topsub").textContent=inf.pre?"Start "+fmt(PL.start):inf.post?"Plan abgeschlossen":"Phase "+inf.phase.nr+" · Woche "+inf.week+"/"+PL.weeks+(inf.deload?" · Deload":"");
 }
@@ -202,13 +204,14 @@ function vCP(){
 // ---------- DATEN
 function vData(){
   const n=Object.keys(S.log).length;
+  const nn=S.nut&&S.nut.days?Object.keys(S.nut.days).length:0;
   return `<div class="card"><h2>Backup</h2><p class="mut small">Alle Daten liegen nur auf diesem Gerät (localStorage). Exportiere regelmässig ein Backup, z. B. in die Dateien-App oder iCloud Drive.</p>
-  <div class="mut small">${n} Tage mit Einträgen · ${Object.keys(S.cp).length} Checkpoint-Einträge</div>
+  <div class="mut small">${n} Tage mit Einträgen · ${Object.keys(S.cp).length} Checkpoint-Einträge · ${nn} Ernährungstage</div>
   <button class="btn acc wide" id="exp" style="margin-top:10px">Backup exportieren (JSON)</button>
   <label class="btn wide" style="display:flex;align-items:center;justify-content:center;margin-top:8px">Backup importieren<input type="file" id="imp" accept="application/json,.json" style="display:none"></label></div>
   <div class="card"><h3>Auf dem iPhone installieren</h3><p class="mut small">In Safari öffnen → Teilen-Symbol → „Zum Home-Bildschirm“. Danach funktioniert die App auch offline.</p></div>
   ${rulesCard()}
-  <div class="card"><h3>Alle Daten löschen</h3><p class="mut small">Löscht alle Einträge und Checkpoints auf diesem Gerät.</p><button class="btn red wide" id="wipe">Alles löschen</button></div>
+  <div class="card"><h3>Alle Daten löschen</h3><p class="mut small">Löscht alle Trainings-, Checkpoint- und Ernährungsdaten auf diesem Gerät.</p><button class="btn red wide" id="wipe">Alles löschen</button></div>
   <div class="mut small" style="text-align:center">Plan: ${esc(fmt(PL.start))} – 24.10.2027 · Daten in plan.js</div>`;
 }
 async function doExport(){
@@ -219,11 +222,12 @@ async function doExport(){
 // ---------- Rendern + Events
 function render(){
   setTop();
-  const v={heute:vHeute,log:vLog,stats:vStats,cp:vCP,data:vData}[UI.tab]();
+  if(window.NUT)NUT.ensure(S);
+  const v={heute:vHeute,log:vLog,stats:vStats,essen:()=>NUT.view(),cp:vCP,data:vData}[UI.tab]();
   $("#view").innerHTML=v;
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===UI.tab));
 }
-function go(tab){UI.tab=tab;render();window.scrollTo(0,0)}
+function go(tab){if(window.NUT){NUT.closeScan();NUT.closeSheet&&NUT.closeSheet()}UI.tab=tab;render();window.scrollTo(0,0)}
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("button,a");if(!b)return;
   if(b.dataset.tab)return go(b.dataset.tab);
@@ -242,7 +246,7 @@ document.addEventListener("click",ev=>{
   if(b.id==="donebtn"){const en=entry(UI.sel,true);en.done=!en.done;en.doneAt=en.done?new Date().toISOString():null;save();toast(en.done?"Einheit abgeschlossen 💪":"Markierung entfernt");return render()}
   if(b.dataset.st){const id=b.closest("[data-cp]").dataset.cp;const r=S.cp[id]||(S.cp[id]={});r.status=b.dataset.st;if(r.status!=="open"&&!r.date)r.date=todayISO();save();return render()}
   if(b.id==="exp")return doExport();
-  if(b.id==="wipe"){if(confirm("Wirklich alle Trainingsdaten auf diesem Gerät löschen?")){S={v:1,log:{},cp:{}};save();toast("Alle Daten gelöscht");render()}return}
+  if(b.id==="wipe"){if(confirm("Wirklich alle Trainings- und Ernährungsdaten auf diesem Gerät löschen?")){S={v:1,log:{},cp:{},nut:window.NUT?NUT.defaults():undefined};save();toast("Alle Daten gelöscht");render()}return}
 });
 document.addEventListener("input",ev=>{
   const t=ev.target;
@@ -255,9 +259,10 @@ document.addEventListener("input",ev=>{
 document.addEventListener("change",ev=>{
   const t=ev.target;
   if(t.id==="exsel"){UI.ex=t.value;render()}
-  if(t.id==="imp"&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d||typeof d.log!=="object")throw 0;if(confirm("Backup importieren? Die aktuellen Daten werden ersetzt.")){S={v:1,log:d.log||{},cp:d.cp||{}};save();toast("Backup importiert");render()}}catch(e){alert("Die Datei ist kein gültiges Backup.")}};fr.readAsText(t.files[0])}
+  if(t.id==="imp"&&t.files[0]){const fr=new FileReader();fr.onload=()=>{try{const d=JSON.parse(fr.result);if(!d||typeof d.log!=="object")throw 0;if(confirm("Backup importieren? Die aktuellen Daten werden ersetzt.")){const keepNut=S.nut;S={v:1,log:d.log||{},cp:d.cp||{}};if(d.nut&&typeof d.nut==="object")S.nut=d.nut;else if(keepNut)S.nut=keepNut;if(window.NUT)NUT.ensure(S);save();toast("Backup importiert");render()}}catch(e){alert("Die Datei ist kein gültiges Backup.")}};fr.readAsText(t.files[0])}
 });
-window.__app={info,get S(){return S},render,set sel(v){UI.sel=v}};
+window.__app={info,get S(){return S},save,render,toast,esc,todayISO,add,fmt,fmtS,WD,WDL,parse,iso,get sel(){return UI.sel},set sel(v){UI.sel=v}};
+if(window.NUT)NUT.ensure(S);
 render();
 if("serviceWorker" in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 })();
