@@ -123,6 +123,29 @@ body.noscroll{overflow:hidden}
 .kpis.mini b{font-size:18px}
 .chipbtn{min-height:40px;padding:0 10px;font-size:13px}
 .datenav .d small a{color:var(--acc)}
+.hist button{position:relative}
+.gutdot{width:7px;height:7px;border-radius:99px;display:block;margin-top:3px;background:transparent}
+.gutdot.gut{background:var(--acc)}
+.gutdot.leicht{background:#e3b341}
+.gutdot.stark{background:var(--red)}
+.gutstat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}
+.gutstat button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card2);color:var(--tx);font-weight:700;font-size:15px}
+.gutstat button.gut.on{background:var(--acc);color:#06241c;border-color:var(--acc)}
+.gutstat button.leicht.on{background:#e3b341;color:#2a2108;border-color:#e3b341}
+.gutstat button.stark.on{background:var(--red);color:#fff;border-color:var(--red)}
+.gutsym{margin:8px 0}
+.gutsym .chipbtn.on{background:rgba(227,179,65,.18);border-color:#e3b341;color:#e3b341}
+.bauch input[type=text]{margin-top:4px}
+.foldbtn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;color:var(--tx);font-size:16px;font-weight:700;min-height:36px;padding:0;text-align:left}
+.auslrow{padding:8px 0;border-top:1px solid var(--line)}
+.auslrow:first-of-type{border-top:0}
+.auslrow .nm{font-weight:700}
+.trigban{border-radius:12px;padding:8px 10px;margin:8px 0;font-size:13px;font-weight:650;line-height:1.35}
+.trigban.warn{background:rgba(227,179,65,.14);color:#e3b341;border:1px solid rgba(227,179,65,.35)}
+.trigban.ok{background:rgba(29,211,167,.1);color:var(--acc);border:1px solid rgba(29,211,167,.3)}
+.trigban.none{background:var(--card2);color:var(--mut);border:1px solid var(--line);font-weight:600}
+.trigtag{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.trigtag span{font-size:11px;color:#e3b341;background:rgba(227,179,65,.12);border-radius:99px;padding:1px 7px}
 
 /* Heute overview cards */
 .ovhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:6px 4px 6px}
