@@ -22,11 +22,16 @@
   <button data-tab="heute" class="on"><span class="ico">◉</span>Heute</button>
   <button data-tab="log"><span class="ico">✎</span>Eintragen</button>
   <button data-tab="stats"><span class="ico">▲</span>Fortschritt</button>
+  <button data-tab="essen"><span class="ico">◍</span>Kalorien</button>
   <button data-tab="cp"><span class="ico">✓</span>Checkpoints</button>
   <button data-tab="data"><span class="ico">⋯</span>Daten</button>
 </nav>
+<div id="nutsheet" class="sheet" hidden></div>
+<div id="scanov" class="scanov" hidden></div>
 <div id="toast" class="toast"></div>
 <script src="plan.js"></script>
+<script src="vendor/zxing-browser.min.js"></script>
+<script src="nut.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
