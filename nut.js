@@ -46,6 +46,20 @@ const STAPLES=[
   {id:"st-gurke",name:"Gurke",kcal:15,p:0.7,f:0.1,kh:3.6}
 ];
 const DEF_T={kcal:2300,p:160,f:70,kh:null};
+const GUT_SYM=["Blähungen","Gas","Krämpfe","Völlegefühl","Durchfall"];
+const TRIG_GROUPS=[
+  {id:"fructane",name:"Fructane",terms:["Weizenmehl","Hartweizen","Weizen","Roggenmehl","Roggen","Gerste","Zwiebelpulver","Zwiebeln","Zwiebel","Knoblauchpulver","Knoblauch","Schalotten","Schalotte","Lauch","Inulin","Oligofruktose","Oligofructose","Fructooligosaccharide","Chicorée","Chicoree","Zichorie","Wheat","Rye","Barley","Onion","Garlic","Leek","Shallot","Chicory","Oignon","Ail","Poireau"]},
+  {id:"fructose",name:"Fructose",terms:["Glukose-Fruktose-Sirup","Glucose-Fructose-Sirup","Glukose-Fructose-Sirup","Invertzuckersirup","Fruchtzucker","Fruktose","Fructose","Agavendicksaft","Agavensirup","Apfelkonzentrat","Apfelsaft","Birnensaft","Honig","Mango","High Fructose","HFCS","Fruit sugar","Invert sugar","Honey","Agave","Apple juice","Pear juice"]},
+  {id:"zuckeralkohole",name:"Zuckeralkohole",terms:["Sorbitol","Sorbit","Maltitol","Maltit","Xylitol","Xylit","Mannitol","Mannit","Isomalt","Erythritol","Erythrit","Lactitol","Lactit","E420","E965","E967","E421","E953","E968","E966"]},
+  {id:"erdnuesse",name:"Erdnüsse",terms:["Erdnussöl","Erdnüsse","Erdnuss","Peanuts","Peanut","Arachides","Arachide","Groundnut"]}
+];
+const TRIG_DENY={
+  weizen:["buchweizen"],
+  wheat:["buckwheat"],
+  lauch:["knoblauch"],
+  honig:["honigmelone"],
+  mango:["mangold","mangostane"]
+};
 const A=()=>window.__app;
 const esc=s=>A().esc(s);
 const num=v=>{if(v==null||v==="")return null;const n=typeof v==="number"?v:+String(v).trim().replace(",",".");return isFinite(n)?n:null};
@@ -54,7 +68,7 @@ const r1=n=>Math.round((+n||0)*10)/10;
 const fmtN=n=>A().fmtN?A().fmtN(n):String(r0(n)).replace(/\B(?=(\d{3})+(?!\d))/g,"'");
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const slotName=id=>(SLOTS.find(s=>s.id===id)||{}).name||id;
-function defaults(){return{targets:{...DEF_T},days:{},foods:[],meals:[],recent:[]}}
+function defaults(){return{targets:{...DEF_T},days:{},foods:[],meals:[],recent:[],gut:{},trigCustom:[]}}
 function ensure(S){
   S=S||A().S;
   if(!S.nut||typeof S.nut!=="object")S.nut=defaults();
@@ -66,7 +80,151 @@ function ensure(S){
   if(!Array.isArray(n.foods))n.foods=[];
   if(!Array.isArray(n.meals))n.meals=[];
   if(!Array.isArray(n.recent))n.recent=[];
+  if(!n.gut||typeof n.gut!=="object")n.gut={};
+  if(!Array.isArray(n.trigCustom))n.trigCustom=[];
+  n.trigCustom=n.trigCustom.map(x=>String(x||"").trim()).filter(Boolean);
   return n;
+}
+function foldTxt(s){
+  return String(s==null?"":s).replace(/\u00df/g,"ss").replace(/\u1e9e/g,"ss").toLowerCase()
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+    .replace(/<[^>]*>/g," ").replace(/[_:/,.;()[\]{}|+*"'`]/g," ").replace(/-/g," ")
+    .replace(/\s+/g," ").trim();
+}
+function isWordChar(c){return !!c&&/[a-z0-9]/.test(c)}
+function deniedAt(hay,idx,term){
+  if(/weizen/.test(term)&&hay.slice(Math.max(0,idx-4),idx)==="buch")return true;
+  if(term==="wheat"&&hay.slice(Math.max(0,idx-4),idx)==="buck")return true;
+  const deny=TRIG_DENY[term]||[];
+  return deny.some(w=>{
+    const at=hay.lastIndexOf(w,idx);
+    return at>=0&&at<=idx&&at+w.length>=idx+term.length;
+  });
+}
+function hasEnum(hay,code){
+  const n=String(code||"").replace(/^e/i,"");
+  if(!/^\d{3,4}[a-z]?$/.test(n))return false;
+  return new RegExp("(^|[^0-9])e\\s*"+n+"([^0-9]|$)").test(hay);
+}
+function hasTerm(hay,term){
+  const t=foldTxt(term);
+  if(!t||!hay)return false;
+  if(/^e\d{3,4}[a-z]?$/.test(t))return hasEnum(hay,t);
+  let i=0;
+  while((i=hay.indexOf(t,i))>=0){
+    if(deniedAt(hay,i,t)){i++;continue}
+    const before=i?hay[i-1]:"";
+    const after=hay[i+t.length]||"";
+    const start=!isWordChar(before);
+    const end=!isWordChar(after);
+    if(start)return true;
+    if(end&&t.length>=5)return true;
+    i++;
+  }
+  return false;
+}
+function customTerms(){try{return (nut().trigCustom||[]).slice()}catch(e){return[]}}
+function allTrigTerms(){
+  const out=[];
+  TRIG_GROUPS.forEach(g=>g.terms.forEach(name=>out.push({name,group:g.name,id:g.id})));
+  customTerms().forEach(name=>out.push({name,group:"Eigene",id:"eigene"}));
+  return out.sort((a,b)=>foldTxt(b.name).length-foldTxt(a.name).length);
+}
+function matchTriggers(input){
+  let text="", tags="";
+  if(input&&typeof input==="object"&&!Array.isArray(input)){
+    text=[input.ingredients,input.ingredients_text_de,input.ingredients_text,input.name,input.brand,input.detail].filter(Boolean).join(" ");
+    tags=[].concat(input.allergens||input.allergens_tags||[],input.additives||input.additives_tags||[]).join(" ");
+  }else text=String(input||"");
+  const hay=foldTxt(text+" "+tags);
+  if(!hay)return[];
+  const hits=[], seen=new Set();
+  allTrigTerms().forEach(term=>{
+    if(!hasTerm(hay,term.name))return;
+    const key=foldTxt(term.name)+"|"+term.group;
+    if(seen.has(key))return;
+    seen.add(key);
+    hits.push({name:term.name,group:term.group,id:term.id});
+  });
+  const folded=hits.map(h=>foldTxt(h.name));
+  return hits.filter((h,i)=>!folded.some((n,j)=>j!==i&&n!==folded[i]&&n.indexOf(folded[i])>=0));
+}
+function productHay(p){
+  if(!p)return{ingredients:"",allergens:[],additives:[]};
+  return{
+    ingredients:p.ingredients||p.ingredients_text_de||p.ingredients_text||"",
+    allergens:p.allergens||p.allergens_tags||[],
+    additives:p.additives||p.additives_tags||[]
+  };
+}
+function matchProduct(p){
+  const h=productHay(p);
+  const hasList=!!String(h.ingredients||"").trim();
+  const hits=matchTriggers({ingredients:h.ingredients,allergens:h.allergens,additives:h.additives});
+  return{hasList,hits};
+}
+function attachTriggers(entry,src){
+  const hits=src?matchProduct(src).hits:matchTriggers({name:entry.name,brand:entry.brand,detail:entry.detail});
+  if(hits.length)entry.triggers=hits.map(h=>({name:h.name,group:h.group}));
+  else delete entry.triggers;
+  return entry;
+}
+function gutOf(date){
+  const g=nut().gut[date];
+  if(!g||typeof g!=="object")return null;
+  const status=g.status==="gut"||g.status==="leicht"||g.status==="stark"?g.status:null;
+  if(!status)return null;
+  return{status,symptoms:Array.isArray(g.symptoms)?g.symptoms.filter(x=>GUT_SYM.includes(x)):[],note:String(g.note||"")};
+}
+function saveGut(date,patch){
+  const n=nut(), cur=gutOf(date)||{status:null,symptoms:[],note:""};
+  const next={...cur,...patch};
+  if(!next.status){delete n.gut[date];persist();return null}
+  if(next.status==="gut"){next.symptoms=[];}
+  n.gut[date]={status:next.status,symptoms:next.symptoms||[],note:String(next.note||"").slice(0,120)};
+  persist();
+  return n.gut[date];
+}
+function entryTriggers(e){
+  if(e&&Array.isArray(e.triggers)&&e.triggers.length)return e.triggers;
+  return matchTriggers({name:e&&e.name,brand:e&&e.brand,detail:e&&e.detail});
+}
+function windowFoods(day){
+  const dates=[day,A().add(day,-1)], names=new Set(), groups=new Set();
+  dates.forEach(d=>entriesOf(d).forEach(e=>{
+    if(e&&e.name)names.add(e.name);
+    entryTriggers(e).forEach(t=>groups.add(t.group+" · "+t.name));
+  }));
+  return{names,groups};
+}
+function rankHits(symDays,goodDays,pick){
+  const stats={};
+  const bump=(day,kind)=>{
+    pick(windowFoods(day)).forEach(k=>{
+      stats[k]=stats[k]||{s:0,g:0};
+      stats[k][kind]++;
+    });
+  };
+  symDays.forEach(d=>bump(d,"s"));
+  goodDays.forEach(d=>bump(d,"g"));
+  return Object.keys(stats).map(name=>{
+    const s=stats[name].s, g=stats[name].g, ns=symDays.length, ng=goodDays.length;
+    return{name,s,g,ns,ng,rate:ns?s/ns:0,lift:(ns?s/ns:0)-(ng?g/ng:0)};
+  }).filter(x=>x.s>0).sort((a,b)=>b.rate-a.rate||b.lift-a.lift||b.s-a.s||a.name.localeCompare(b.name,"de"));
+}
+function analyzeAusloeser(){
+  const gut=nut().gut||{};
+  const days=Object.keys(gut).sort();
+  const symDays=days.filter(d=>{const g=gutOf(d);return g&&(g.status==="leicht"||g.status==="stark")});
+  const goodDays=days.filter(d=>{const g=gutOf(d);return g&&g.status==="gut"});
+  if(symDays.length<2)return{ready:false,symptomDays:symDays.length,goodDays:goodDays.length,foods:[],groups:[]};
+  return{
+    ready:true,
+    symptomDays:symDays.length,
+    goodDays:goodDays.length,
+    foods:rankHits(symDays,goodDays,w=>w.names).slice(0,6),
+    groups:rankHits(symDays,goodDays,w=>w.groups).slice(0,6)
+  };
 }
 function nut(){return ensure()}
 function targets(){
@@ -97,7 +255,7 @@ function pushRecent(item){
 function addEntry(date,slot,entry){
   const d=dayOf(date,true);
   d[slot].push(entry);
-  pushRecent({name:entry.name,brand:entry.brand||"",grams:entry.grams||null,kcal:entry.kcal,p:entry.p,f:entry.f,kh:entry.kh,per100:entry.per100||null,src:entry.src||"",barcode:entry.barcode||"",unit:entry.unit||"portion"});
+  pushRecent({name:entry.name,brand:entry.brand||"",grams:entry.grams||null,kcal:entry.kcal,p:entry.p,f:entry.f,kh:entry.kh,per100:entry.per100||null,src:entry.src||"",barcode:entry.barcode||"",unit:entry.unit||"portion",ingredients:entry.ingredients||"",allergens:entry.allergens||[],additives:entry.additives||[],triggers:entry.triggers||[]});
   persist();
 }
 function findBau(id){return BAU.find(x=>x.id===id)}
@@ -117,7 +275,7 @@ function servingGrams(p){
 }
 function productView(p,code){
   const per=offNut(p);
-  return{code:String(code||p.code||""),name:p.product_name_de||p.product_name||p.generic_name||"Unbekanntes Produkt",brand:p.brands||"",per,serving:servingGrams(p),qty:p.quantity||p.serving_size||""};
+  return{code:String(code||p.code||""),name:p.product_name_de||p.product_name||p.generic_name||"Unbekanntes Produkt",brand:p.brands||"",per,serving:servingGrams(p),qty:p.quantity||p.serving_size||"",ingredients:p.ingredients_text_de||p.ingredients_text||"",allergens:Array.isArray(p.allergens_tags)?p.allergens_tags:[],additives:Array.isArray(p.additives_tags)?p.additives_tags:[]};
 }
 async function fetchJSON(url){
   const r=await fetch(url,{headers:{Accept:"application/json"}});
@@ -128,7 +286,7 @@ async function fetchJSON(url){
 }
 async function searchOFF(q){
   const term=encodeURIComponent(q.trim());
-  const fields="code,product_name,product_name_de,generic_name,brands,nutriments,serving_size,serving_quantity,quantity";
+  const fields="code,product_name,product_name_de,generic_name,brands,nutriments,serving_size,serving_quantity,quantity,ingredients_text_de,ingredients_text,allergens_tags,additives_tags";
   const urls=[
     "https://ch.openfoodfacts.org/cgi/search.pl?search_terms="+term+"&search_simple=1&action=process&json=1&page_size=15",
     "https://ch.openfoodfacts.org/cgi/search.pl?search_terms="+term+"&json=1&page_size=15",
@@ -158,14 +316,14 @@ async function lookupOFF(code){
   for(const c of codes){
     for(const h of hosts){
       try{
-        const d=await fetchJSON(h+"/api/v2/product/"+c+".json?fields=code,product_name,product_name_de,generic_name,brands,nutriments,serving_size,serving_quantity,quantity");
+        const d=await fetchJSON(h+"/api/v2/product/"+c+".json?fields=code,product_name,product_name_de,generic_name,brands,nutriments,serving_size,serving_quantity,quantity,ingredients_text_de,ingredients_text,allergens_tags,additives_tags");
         if(d&&d.status===1&&d.product)return productView(d.product,c);
       }catch(e){}
     }
   }
   return null;
 }
-let UI={sheet:null,slot:"fruehstueck",pane:"bau",q:"",results:[],busy:false,err:"",pick:null,edit:null,custom:null,scan:false,scanMsg:"",scanErr:"",manualCode:"",found:null,unknown:null,grams:100,stream:null,controls:null,reader:null,lookupSeq:0};
+let UI={sheet:null,slot:"fruehstueck",pane:"bau",q:"",results:[],busy:false,err:"",pick:null,edit:null,custom:null,scan:false,scanMsg:"",scanErr:"",manualCode:"",found:null,unknown:null,grams:100,stream:null,controls:null,reader:null,lookupSeq:0,auslOpen:false,trigOpen:false,trigDraft:""};
 function ring(eaten,goal){
   const pct=goal?Math.min(1,eaten/goal):0, R=52, cx=74, cy=70, C=2*Math.PI*R, track=C*0.75;
   const over=eaten>goal, col=over?"#f85149":"#1dd3a7";
@@ -206,11 +364,63 @@ function histCard(){
   const avgK=logged.length?r0(logged.reduce((a,x)=>a+x.s.kcal,0)/logged.length):0;
   const avgP=logged.length?r0(logged.reduce((a,x)=>a+x.s.p,0)/logged.length):0;
   return `<div class="card"><div class="row"><h3 class="sp">Letzte 7 Tage</h3><span class="mut small">Ø ${fmtN(avgK)} kcal · ${avgP} g Eiweiss</span></div>
-  <div class="hist">${rows.map(x=>{const on=x.d===A0.sel;return `<button data-go="${x.d}" class="${on?"on":""}"><span>${A0.WD[A0.parse(x.d).getDay()]}</span><b>${x.s.kcal?fmtN(x.s.kcal):"–"}</b><small>${x.s.kcal?r0(x.s.p)+" g E":A0.fmtS(x.d)}</small></button>`}).join("")}</div></div>`;
+  <div class="hist">${rows.map(x=>{const on=x.d===A0.sel, g=gutOf(x.d);return `<button data-go="${x.d}" class="${on?"on":""}"><span>${A0.WD[A0.parse(x.d).getDay()]}</span><b>${x.s.kcal?fmtN(x.s.kcal):"–"}</b><small>${x.s.kcal?r0(x.s.p)+" g E":A0.fmtS(x.d)}</small><i class="gutdot ${g?g.status:"empty"}" aria-hidden="true"></i></button>`}).join("")}</div></div>`;
+}
+function trigTags(e){
+  const hits=entryTriggers(e);
+  if(!hits.length)return"";
+  return `<div class="trigtag">${hits.slice(0,3).map(t=>`<span>${esc(t.name)}</span>`).join("")}</div>`;
 }
 function entryRow(e,slot){
   const g=e.grams?` · ${r0(e.grams)} g`:"";
-  return `<button class="foodrow" data-nedit="${esc(e.id)}" data-nslot="${slot}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${esc(e.brand||e.detail||"")}${g} · ${r0(e.p)} g E · ${r0(e.f)} g F · ${r0(e.kh)} g KH</div></div><b>${r0(e.kcal)}</b></button>`;
+  return `<button class="foodrow" data-nedit="${esc(e.id)}" data-nslot="${slot}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${esc(e.brand||e.detail||"")}${g} · ${r0(e.p)} g E · ${r0(e.f)} g F · ${r0(e.kh)} g KH</div>${trigTags(e)}</div><b>${r0(e.kcal)}</b></button>`;
+}
+function bauchCard(){
+  const g=gutOf(A().sel), st=g&&g.status;
+  const showSym=st==="leicht"||st==="stark";
+  return `<div class="card bauch"><div class="row"><h3 class="sp">Bauch-Check</h3><span class="mut small">Wie war der Bauch?</span></div>
+  <div class="gutstat">
+    <button data-gut="gut" class="gut${st==="gut"?" on":""}">Gut</button>
+    <button data-gut="leicht" class="leicht${st==="leicht"?" on":""}">Leicht</button>
+    <button data-gut="stark" class="stark${st==="stark"?" on":""}">Stark</button>
+  </div>
+  ${showSym?`<div class="chips gutsym">${GUT_SYM.map(s=>`<button class="btn chipbtn${(g.symptoms||[]).includes(s)?" on":""}" data-gsym="${esc(s)}">${esc(s)}</button>`).join("")}</div>
+  <input id="gutnote" type="text" maxlength="120" placeholder="Notiz, z. B. ca. 3 Std. nach Mittagessen" value="${esc(g.note||"")}">`:""}</div>`;
+}
+function hitLine(x){
+  const good=x.ng?` · ${x.g} von ${x.ng} guten Tagen`:"";
+  return `<div class="auslrow"><div class="nm">${esc(x.name)}</div><div class="mut small">Erscheint bei ${x.s} von ${x.ns} Tagen mit Beschwerden${good}</div></div>`;
+}
+function auslCard(){
+  const a=analyzeAusloeser();
+  let body="";
+  if(!UI.auslOpen)body="";
+  else if(!a.ready)body=`<div class="empty small">Noch zu wenig Daten. Logge mindestens 2 Tage mit leichten oder starken Beschwerden.</div>`;
+  else{
+    body=`<div class="mut small" style="margin:6px 0 8px">${a.symptomDays} Tage mit Beschwerden · ${a.goodDays} gute Tage. Lebensmittel vom selben und vom Vortag.</div>`;
+    if(a.groups.length)body+=`<div class="small" style="font-weight:700;margin-top:4px">Trigger-Gruppen</div>`+a.groups.map(hitLine).join("");
+    if(a.foods.length)body+=`<div class="small" style="font-weight:700;margin-top:8px">Lebensmittel</div>`+a.foods.map(hitLine).join("");
+    if(!a.groups.length&&!a.foods.length)body+=`<div class="empty small">An den Beschwerdetagen und am Vortag waren keine Lebensmittel eingetragen.</div>`;
+  }
+  return `<div class="card"><button class="foldbtn" data-ausltog><span>Mögliche Auslöser</span><span class="mut">${UI.auslOpen?"▾":"▸"}</span></button>${body}</div>`;
+}
+function trigCard(){
+  const custom=customTerms();
+  const body=UI.trigOpen?`<div class="mut small">Standard: Fructane, Fructose, Zuckeralkohole, Erdnüsse. Eigene Wörter gelten zusätzlich beim Scannen.</div>
+    <div class="chips" style="margin-top:8px">${TRIG_GROUPS.map(g=>`<span class="chip">${esc(g.name)}</span>`).join("")}${custom.map(w=>`<button class="btn chipbtn" data-trigdel="${esc(w)}">${esc(w)} ×</button>`).join("")}</div>
+    <div class="row" style="margin-top:8px"><input id="trigword" type="text" maxlength="40" placeholder="Eigenes Trigger-Wort" value="${esc(UI.trigDraft)}"><button class="btn acc" data-trigadd style="margin-left:8px">+</button></div>`:"";
+  return `<div class="card"><button class="foldbtn" data-trigtog><span>Meine Trigger-Liste</span><span class="mut">${UI.trigOpen?"▾":"▸"}</span></button>${body}</div>`;
+}
+function trigBanner(p){
+  if(!p||p.src!=="off")return"";
+  const m=matchProduct(p);
+  if(m.hits.length){
+    const names=m.hits.map(h=>h.name).join(", ");
+    const groups=[...new Set(m.hits.map(h=>h.group))].join(", ");
+    return `<div class="trigban warn">⚠ Mögliche Trigger: ${esc(names)} (${esc(groups)})</div>`;
+  }
+  if(!m.hasList)return `<div class="trigban none">Keine Zutatenliste hinterlegt</div>`;
+  return `<div class="trigban ok">✓ Keine bekannten Trigger in der Zutatenliste</div>`;
 }
 function mealCard(slot){
   const A0=A(), d=dayOf(A0.sel), list=d[slot.id]||[], s=sumList(list), y=A0.add(A0.sel,-1), yHas=(dayOf(y)[slot.id]||[]).length;
@@ -240,6 +450,7 @@ function view(){
   h+=histCard();
   h+=`<div class="row" style="margin:0 0 12px;gap:8px">${yHas?`<button class="btn wide" data-ncopyday>Ganzen Tag von gestern übernehmen</button>`:`<div class="mut small">Tipp: Baukasten-Mahlzeiten lassen sich mit einem Tipp eintragen.</div>`}</div>`;
   h+=SLOTS.map(mealCard).join("");
+  h+=bauchCard()+auslCard()+trigCard();
   if(rec.length)h+=`<div class="card"><h3>Zuletzt gegessen</h3>${rec.map((e,i)=>`<button class="foodrow" data-nrecent="${i}"><div class="sp"><div class="nm">${esc(e.name)}</div><div class="mut small">${e.grams?r0(e.grams)+" g · ":""}${r0(e.kcal)} kcal · ${r0(e.p)} g Eiweiss</div></div><span class="mut">+</span></button>`).join("")}</div>`;
   h+=`<div class="card"><h3>Eigene Lebensmittel & Mahlzeiten</h3><div class="mut small">${nut().foods.length} Lebensmittel · ${nut().meals.length} Mahlzeiten</div>
   <div class="row mealact" style="margin-top:8px"><button class="btn" data-nfoodnew>+ Lebensmittel</button><button class="btn" data-nmealnew>+ Mahlzeit</button></div></div>`;
@@ -275,6 +486,7 @@ function pickForm(){
   ${p.per100?`<label class="flab">Menge (g)<input id="ngrams" inputmode="decimal" value="${esc(grams)}"></label>
   <div class="chips" style="margin:8px 0">${[50,100,150,200,250,300].map(g=>`<button class="btn chipbtn" data-ngram="${g}">${g} g</button>`).join("")}${p.serving?`<button class="btn chipbtn" data-ngram="${p.serving}">Portion ${r0(p.serving)} g</button>`:""}</div>`:""}
   <div class="kpis mini"><div><b>${r0(scaled.kcal)}</b><span>kcal</span></div><div><b>${r1(scaled.p)}</b><span>Eiweiss</span></div><div><b>${r1(scaled.f)}</b><span>Fett</span></div><div><b>${r1(scaled.kh)}</b><span>KH</span></div></div>
+  ${trigBanner(p)}
   <button class="btn acc wide" data-nlogpick>In ${esc(slotName(UI.slot))} eintragen</button>
   <button class="btn wide" data-npickback style="margin-top:8px">Zurück</button></div>`;
 }
@@ -435,8 +647,19 @@ async function startScan(){
   }
 }
 function setPickFromProduct(p){
-  UI.pick={name:p.name,brand:p.brand,per100:p.per,serving:p.serving,barcode:p.code,src:"off",unit:"100g"};
+  UI.pick={name:p.name,brand:p.brand,per100:p.per,serving:p.serving,barcode:p.code,src:"off",unit:"100g",ingredients:p.ingredients||"",allergens:p.allergens||[],additives:p.additives||[]};
   UI.grams=p.serving||100;UI.sheet="add";UI.found=p;UI.unknown=null;UI.err="";
+}
+async function enrichPick(p){
+  if(!p||!p.code)return;
+  if(p.ingredients)return;
+  const seq=UI.lookupSeq;
+  try{
+    const full=await lookupOFF(p.code);
+    if(seq!==UI.lookupSeq||!full||!UI.pick||UI.pick.barcode!==p.code)return;
+    setPickFromProduct({...p,...full,name:p.name||full.name,brand:p.brand||full.brand,per:p.per||full.per});
+    paintSheet();
+  }catch(e){}
 }
 async function handleCode(code){
   const seq=++UI.lookupSeq;
@@ -468,6 +691,8 @@ function logPick(){
   }else{
     entry={id:uid(),name:p.name,brand:p.brand||"",detail:p.detail||"",grams:p.grams||null,kcal:r0(p.kcal),p:r1(p.p),f:r1(p.f),kh:r1(p.kh),per100:null,src:p.src||"",barcode:p.barcode||"",unit:"portion"};
   }
+  if(p.src==="off"){entry.ingredients=p.ingredients||"";entry.allergens=p.allergens||[];entry.additives=p.additives||[];attachTriggers(entry,p)}
+  else attachTriggers(entry);
   addEntry(date,slot,entry);closeSheet();toast(entry.name+" eingetragen");refresh();
 }
 function readMacros(prefix){
@@ -479,11 +704,11 @@ function onClick(ev){
   if(b.hasAttribute("data-nscanquick")){openScan();return true}
   if(b.hasAttribute("data-nclose")||b.dataset.nclose===""){closeSheet();return true}
   if(b.dataset.npane){UI.lookupSeq++;UI.pane=b.dataset.npane;UI.pick=null;UI.err="";UI.unknown=null;paintSheet();return true}
-  if(b.dataset.nbau){const x=findBau(b.dataset.nbau);addEntry(A().sel,UI.slot,{id:uid(),name:x.name,detail:x.detail,grams:null,kcal:x.kcal,p:x.p,f:x.f,kh:x.kh,src:"bau",unit:"portion"});closeSheet();toast(x.name+" eingetragen");refresh();return true}
+  if(b.dataset.nbau){const x=findBau(b.dataset.nbau);addEntry(A().sel,UI.slot,attachTriggers({id:uid(),name:x.name,detail:x.detail,grams:null,kcal:x.kcal,p:x.p,f:x.f,kh:x.kh,src:"bau",unit:"portion"}));closeSheet();toast(x.name+" eingetragen");refresh();return true}
   if(b.dataset.nstaple){const x=findStaple(b.dataset.nstaple);UI.pick={name:x.name,per100:perOf(x),src:"staple",unit:"100g"};UI.grams=100;paintSheet();return true}
   if(b.dataset.nfood){const x=findFood(b.dataset.nfood);if(!x)return true;if(x.unit==="100g"){UI.pick={name:x.name,brand:x.brand,per100:perOf(x),src:"custom",barcode:x.barcode,unit:"100g"};UI.grams=100}else{UI.pick={name:x.name,brand:x.brand,kcal:x.kcal,p:x.p,f:x.f,kh:x.kh,src:"custom",barcode:x.barcode,unit:"portion"}}paintSheet();return true}
-  if(b.dataset.nmeal){const m=findMeal(b.dataset.nmeal);addEntry(A().sel,UI.slot,{id:uid(),name:m.name,kcal:m.kcal,p:m.p,f:m.f,kh:m.kh,src:"meal",unit:"portion"});closeSheet();toast(m.name+" eingetragen");refresh();return true}
-  if(b.dataset.noff!=null){const p=UI.results[+b.dataset.noff];if(p){setPickFromProduct(p);paintSheet()}return true}
+  if(b.dataset.nmeal){const m=findMeal(b.dataset.nmeal);addEntry(A().sel,UI.slot,attachTriggers({id:uid(),name:m.name,kcal:m.kcal,p:m.p,f:m.f,kh:m.kh,src:"meal",unit:"portion"}));closeSheet();toast(m.name+" eingetragen");refresh();return true}
+  if(b.dataset.noff!=null){const p=UI.results[+b.dataset.noff];if(p){setPickFromProduct(p);paintSheet();enrichPick(p)}return true}
   if(b.dataset.ngram){UI.grams=+b.dataset.ngram;const inp=document.getElementById("ngrams");if(inp)inp.value=UI.grams;paintSheet();return true}
   if(b.hasAttribute("data-nlogpick")){logPick();return true}
   if(b.hasAttribute("data-npickback")){UI.pick=null;paintSheet();return true}
@@ -510,7 +735,35 @@ function onClick(ev){
   if(b.hasAttribute("data-ncmsave")){saveCustomMeal();return true}
   if(b.hasAttribute("data-ncmdel")){delCustomMeal();return true}
   if(b.dataset.nsaveMeal){saveSlotAsMeal(b.dataset.nsaveMeal);return true}
+  if(b.dataset.gut){toggleGut(b.dataset.gut);return true}
+  if(b.dataset.gsym){toggleSym(b.dataset.gsym);return true}
+  if(b.hasAttribute("data-ausltog")){UI.auslOpen=!UI.auslOpen;refresh();return true}
+  if(b.hasAttribute("data-trigtog")){UI.trigOpen=!UI.trigOpen;refresh();return true}
+  if(b.hasAttribute("data-trigadd")){addTrigWord();return true}
+  if(b.dataset.trigdel){delTrigWord(b.dataset.trigdel);return true}
   return false;
+}
+function toggleGut(status){
+  const cur=gutOf(A().sel);
+  if(cur&&cur.status===status)saveGut(A().sel,{status:null});
+  else saveGut(A().sel,{status,symptoms:status==="gut"?[]:(cur&&cur.symptoms)||[],note:(cur&&cur.note)||""});
+  refresh();
+}
+function toggleSym(sym){
+  const cur=gutOf(A().sel); if(!cur||cur.status==="gut")return;
+  const symptoms=(cur.symptoms||[]).includes(sym)?cur.symptoms.filter(x=>x!==sym):(cur.symptoms||[]).concat([sym]);
+  saveGut(A().sel,{symptoms});refresh();
+}
+function addTrigWord(){
+  const inp=document.getElementById("trigword");
+  const w=((inp&&inp.value)||UI.trigDraft||"").trim();
+  if(!w){toast("Bitte ein Trigger-Wort eingeben");return}
+  const n=nut();
+  if(!n.trigCustom.some(x=>foldTxt(x)===foldTxt(w)))n.trigCustom.push(w);
+  UI.trigDraft="";persist();toast("Trigger gespeichert");refresh();
+}
+function delTrigWord(w){
+  nut().trigCustom=nut().trigCustom.filter(x=>x!==w);persist();toast("Trigger entfernt");refresh();
 }
 function collectCustom(){
   const c=UI.custom||(UI.custom={});
@@ -565,8 +818,8 @@ function copyDay(){
 function relog(i){
   const e=nut().recent[i]; if(!e)return;
   UI.slot=UI.slot||"fruehstueck";
-  if(e.per100){UI.pick={name:e.name,brand:e.brand,per100:e.per100,src:e.src,barcode:e.barcode,unit:"100g"};UI.grams=e.grams||100;openSheet("add")}
-  else{addEntry(A().sel,UI.slot,{id:uid(),name:e.name,brand:e.brand||"",grams:e.grams||null,kcal:e.kcal,p:e.p,f:e.f,kh:e.kh,per100:e.per100||null,src:e.src||"",barcode:e.barcode||"",unit:e.unit||"portion"});toast(e.name+" eingetragen");refresh()}
+  if(e.per100){UI.pick={name:e.name,brand:e.brand,per100:e.per100,src:e.src,barcode:e.barcode,unit:"100g",ingredients:e.ingredients||"",allergens:e.allergens||[],additives:e.additives||[]};UI.grams=e.grams||100;openSheet("add");if(e.src==="off"&&!e.ingredients&&e.barcode)enrichPick({code:e.barcode,name:e.name,brand:e.brand,per:e.per100,serving:e.grams,ingredients:e.ingredients||"",allergens:e.allergens||[],additives:e.additives||[]})}
+  else{addEntry(A().sel,UI.slot,attachTriggers({id:uid(),name:e.name,brand:e.brand||"",grams:e.grams||null,kcal:e.kcal,p:e.p,f:e.f,kh:e.kh,per100:e.per100||null,src:e.src||"",barcode:e.barcode||"",unit:e.unit||"portion"}));toast(e.name+" eingetragen");refresh()}
 }
 function manualLog(saveFood){
   const name=(document.getElementById("mn-name").value||"").trim();
@@ -584,6 +837,7 @@ function manualLog(saveFood){
     if(!per100&&grams){food.unit="100g"}
     nut().foods.push(food);persist();toast("Lebensmittel gespeichert");
   }
+  attachTriggers(entry);
   addEntry(A().sel,UI.slot,entry);closeSheet();toast(name+" eingetragen");refresh();
 }
 function saveCustomFood(){
@@ -623,6 +877,8 @@ function onInput(ev){
   if(t.id==="ngrams"){UI.grams=num(t.value)||0;const p=UI.pick;if(p&&p.per100){const m=scale(p.per100,UI.grams);const box=sheetEl();if(box){const bs=box.querySelectorAll(".kpis.mini b");if(bs[0]){bs[0].textContent=r0(m.kcal);bs[1].textContent=r1(m.p);bs[2].textContent=r1(m.f);bs[3].textContent=r1(m.kh)}}}}
   if(t.id==="nq")UI.q=t.value;
   if(t.id==="nean"||t.id==="scan-ean")UI.manualCode=t.value;
+  if(t.id==="trigword")UI.trigDraft=t.value;
+  if(t.id==="gutnote"){const cur=gutOf(A().sel);if(cur&&cur.status!=="gut")saveGut(A().sel,{note:t.value})}
 }
 function onChange(ev){
   const t=ev.target;
@@ -630,6 +886,7 @@ function onChange(ev){
 }
 function onKey(ev){
   if(ev.key==="Enter"&&ev.target&&ev.target.id==="nq"){ev.preventDefault();doSearch()}
+  if(ev.key==="Enter"&&ev.target&&ev.target.id==="trigword"){ev.preventDefault();addTrigWord()}
   if(ev.key==="Enter"&&ev.target&&(ev.target.id==="nean"||ev.target.id==="scan-ean")){ev.preventDefault();handleCode(ev.target.value)}
   if(ev.key==="Escape"){if(UI.scan)closeScan();else if(UI.sheet)closeSheet()}
 }
@@ -642,5 +899,5 @@ document.addEventListener("change",onChange);
 document.addEventListener("keydown",onKey);
 window.addEventListener("pagehide",stopScan);
 window.addEventListener("beforeunload",stopScan);
-window.NUT={ensure,defaults,view,paintSheet,paintScan,stopScan,closeScan,closeSheet,daySum,targets,SLOTS,BAU,STAPLES,defaultSlot,openAdd,openScan};
+window.NUT={ensure,defaults,view,paintSheet,paintScan,stopScan,closeScan,closeSheet,daySum,targets,SLOTS,BAU,STAPLES,defaultSlot,openAdd,openScan,matchTriggers,matchProduct,analyzeAusloeser,gutOf,TRIG_GROUPS};
 })();
