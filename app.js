@@ -22,7 +22,7 @@ function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.log)re
 let S=load();
 if(window.NUT)NUT.ensure(S);
 const save=()=>localStorage.setItem(KEY,JSON.stringify(S));
-let UI={tab:"heute",sel:todayISO(),ex:null,range:"all",mehr:"cp"};
+let UI={tab:"heute",sel:todayISO(),ex:null,range:"all",mehr:"cp",train:"plan"};
 // ---------- Plan-Logik
 function info(s){
   const dd=diff(s,PL.start), dow=parse(s).getDay();
@@ -189,8 +189,10 @@ function dateNav(){
 }
 function fi2(s){const i=info(s);return i.pre||i.post?"":"Block "+i.block+" · Woche "+i.wib+"/4"}
 function vTraining(){
+  const seg=`<div class="seg"><button data-trainview="plan" class="${UI.train!=="map"?"on":""}">Plan</button><button data-trainview="map" class="${UI.train==="map"?"on":""}">Körperkarte</button></div>`;
+  if(UI.train==="map"&&window.MAP)return seg+MAP.view();
   const inf=info(UI.sel);
-  let h=dateNav();
+  let h=seg+dateNav();
   if(inf.pre){
     h+=`<div class="card"><h2>Bald geht's los</h2><p class="mut">Phase 1 startet am <b style="color:var(--tx)">Montag, ${fmt(PL.start)}</b> – noch ${inf.daysTo} ${inf.daysTo===1?"Tag":"Tage"}.</p><button class="btn acc wide" data-go="${PL.start}">Erstes Training ansehen</button></div>`;
     return h;
@@ -340,16 +342,20 @@ function render(){
   const views={heute:vHeute,training:vTraining,log:vTraining,stats:vStats,essen:()=>NUT.view(),cp:()=>{UI.mehr="cp";return vMehr()},data:()=>{UI.mehr="data";return vMehr()},mehr:vMehr};
   $("#view").innerHTML=(views[UI.tab]||vHeute)();
   document.querySelectorAll("#tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===UI.tab||(UI.tab==="log"&&b.dataset.tab==="training")));
+  if(window.MAP)MAP.paintSheet();
 }
 function go(tab){
   if(tab==="log")tab="training";
   if(tab==="cp"){tab="mehr";UI.mehr="cp"}
   if(tab==="data"){tab="mehr";UI.mehr="data"}
   if(window.NUT){NUT.closeScan();NUT.closeSheet&&NUT.closeSheet()}
+  if(window.MAP)MAP.closeQuiet();
   UI.tab=tab;render();window.scrollTo(0,0);
 }
 document.addEventListener("click",ev=>{
+  if(window.MAP&&MAP.onDocClick(ev)){ev.preventDefault();return}
   const b=ev.target.closest("button,a");if(!b)return;
+  if(b.dataset.trainview){UI.train=b.dataset.trainview;if(window.MAP)MAP.closeQuiet();return render()}
   if(b.dataset.tab)return go(b.dataset.tab);
   if(b.dataset.tabgo){
     ev.preventDefault();
@@ -368,7 +374,7 @@ document.addEventListener("click",ev=>{
     if(window.NUT)NUT.openScan();
     return;
   }
-  if(b.hasAttribute("data-heute-train")){UI.sel=todayISO();return go("training")}
+  if(b.hasAttribute("data-heute-train")){UI.sel=todayISO();UI.train="plan";return go("training")}
   if(b.dataset.go){ev.preventDefault();UI.sel=b.dataset.go;return render()}
   if(b.dataset.step){UI.sel=add(UI.sel,+b.dataset.step);return render()}
   if(b.hasAttribute("data-chk")){
@@ -392,6 +398,9 @@ document.addEventListener("input",ev=>{
     for(let k=0;k<=i;k++)if(!arr[k])arr[k]={v:{},ok:false};arr[i].v=readRow(tr);tr.querySelectorAll("input").forEach(x=>x.classList.remove("pre"));save();return}
   const cp=t.closest&&t.closest("[data-cp]");
   if(cp){const r=S.cp[cp.dataset.cp]||(S.cp[cp.dataset.cp]={});if(t.dataset.res!=null){(r.res||(r.res=[]))[+t.dataset.res]=t.value}else if(t.hasAttribute("data-cpdate"))r.date=t.value;else if(t.hasAttribute("data-cpnote"))r.note=t.value;save()}
+});
+document.addEventListener("keydown",ev=>{
+  if(ev.key==="Escape"&&window.MAP)MAP.close();
 });
 document.addEventListener("change",ev=>{
   const t=ev.target;
